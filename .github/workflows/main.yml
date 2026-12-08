@@ -27,11 +27,20 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          echo "ANDROID_HOME=${ANDROID_HOME:-$ANDROID_SDK_ROOT}" >> "$GITHUB_ENV"
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \\
-            "platforms;android-34" \\
-            "build-tools;34.0.0" \\
+          ANDROID_SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          SDKMGR="$ANDROID_SDK/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMGR" ]; then
+            echo "sdkmanager not found at $SDKMGR" >&2
+            exit 1
+          fi
+          echo "ANDROID_HOME=$ANDROID_SDK" >> "$GITHUB_ENV"
+          # `yes` is killed by SIGPIPE (exit 141) the moment sdkmanager closes
+          # stdin, and pipefail turns that into a failed step. Absorb it on the
+          # left side so only sdkmanager's own status decides.
+          { yes 2>/dev/null || true; } | "$SDKMGR" --licenses >/dev/null
+          "$SDKMGR" \
+            "platforms;android-34" \
+            "build-tools;34.0.0" \
             "platform-tools"
 
       - name: Set up Gradle
